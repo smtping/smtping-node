@@ -1,6 +1,6 @@
 export type Status =
   | 'valid' | 'alias' | 'invalid' | 'catch_all' | 'unknown' | 'spamtrap' | 'disposable'
-  | 'blacklisted' | 'complainer' | 'spambot' | 'inbox_full' | 'role' | (string & {});
+  | 'blacklisted' | 'complainer' | 'spambot' | 'inbox_full' | 'risky_legacy' | 'role' | (string & {});
 
 export type Band = 'safe' | 'avoid' | 'judgement';
 export type CheckType = 'spamtrap' | 'disposable' | 'spambot' | 'complainer';
