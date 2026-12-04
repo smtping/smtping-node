@@ -8,6 +8,7 @@ assert.strictEqual(cjs.band('spamtrap'), 'avoid');
 assert.strictEqual(cjs.band('catch_all'), 'judgement');
 assert.strictEqual(cjs.band('no_reply'), 'avoid');
 assert.strictEqual(cjs.band('risky_legacy'), 'judgement');
+assert.strictEqual(cjs.band('valid_catchall'), 'safe');
 
 // The band of the API wins; the status is only the fallback.
 const bands = async () => {
