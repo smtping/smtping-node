@@ -29,7 +29,75 @@ assert.ok(!cjs.isEmail('nope'));
 assert.throws(() => new cjs.Smtping({ apiKey: '' }), cjs.AuthenticationError);
 assert.strictEqual(new cjs.Smtping('k').baseUrl, 'https://api.smtping.com/api/v1');
 
-bands().then(() => import('./index.mjs')).then((esm) => {
+// verifyOffline and checkCatchall: path, body, validation, response unchanged.
+const offlineCatchall = async () => {
+  const calls = [];
+  const recorder = (body) => {
+    const c = new cjs.Smtping('k');
+    c.request = async (method, path, payload) => { calls.push({ method, path, payload }); return body; };
+    return c;
+  };
+
+  const offlineBody = {
+    email: 'jane@example.com', domain: 'example.com', status: 'unknown', reasons: [],
+    source: null, verifiedAt: null, creditsCharged: 0, remainingCredits: 42,
+  };
+  const off = await recorder(offlineBody).verifyOffline('  jane@example.com ');
+  assert.deepStrictEqual(calls.pop(), { method: 'POST', path: '/verify/offline', payload: { email: 'jane@example.com' } });
+  assert.deepStrictEqual(off, offlineBody);
+  assert.strictEqual(off.verifiedAt, null);
+  assert.ok(!('band' in off));
+
+  const reject = { ...offlineBody, status: 'reject', reasons: ['spamtrap', 'disposable'], source: 'lists', creditsCharged: 1 };
+  assert.deepStrictEqual(await recorder(reject).verifyOffline('jane@example.com'), reject);
+  calls.pop();
+
+  const catchBody = {
+    domain: 'example.com', check: 'catchall', result: 'catchall', matched: true,
+    source: 'smtp-probe', checkedAt: '2026-12-09T10:00:00Z', creditsCharged: 1, remainingCredits: 41,
+  };
+  const cd = await recorder(catchBody).checkCatchall(' example.com ');
+  assert.deepStrictEqual(calls.pop(), { method: 'POST', path: '/checks/catchall', payload: { domain: 'example.com' } });
+  assert.deepStrictEqual(cd, catchBody);
+  assert.ok(!('band' in cd));
+
+  await recorder(catchBody).checkCatchall('x@example.com ');
+  assert.deepStrictEqual(calls.pop(), { method: 'POST', path: '/checks/catchall', payload: { email: 'x@example.com' } });
+
+  for (const v of ['', '   ', null, undefined]) {
+    await assert.rejects(recorder({}).verifyOffline(v), cjs.ValidationError);
+    await assert.rejects(recorder({}).checkCatchall(v), cjs.ValidationError);
+  }
+  assert.strictEqual(calls.length, 0);
+
+  // Through the real request(): no fetch on empty input, URL and JSON body on a call.
+  const realFetch = global.fetch;
+  const seen = [];
+  global.fetch = async (url, init) => {
+    seen.push({ url, init });
+    return { ok: true, status: 200, text: async () => JSON.stringify(catchBody), headers: { get: () => null } };
+  };
+  try {
+    const c = new cjs.Smtping('k');
+    await assert.rejects(c.checkCatchall(''), cjs.ValidationError);
+    await assert.rejects(c.verifyOffline(''), cjs.ValidationError);
+    assert.strictEqual(seen.length, 0);
+    assert.deepStrictEqual(await c.checkCatchall('example.com'), catchBody);
+    assert.strictEqual(seen[0].url, 'https://api.smtping.com/api/v1/checks/catchall');
+    assert.strictEqual(seen[0].init.method, 'POST');
+    assert.strictEqual(seen[0].init.body, JSON.stringify({ domain: 'example.com' }));
+    await c.verifyOffline('jane@example.com');
+    assert.strictEqual(seen[1].url, 'https://api.smtping.com/api/v1/verify/offline');
+    assert.strictEqual(seen[1].init.body, JSON.stringify({ email: 'jane@example.com' }));
+    assert.strictEqual(seen[1].init.headers['User-Agent'], `smtping-node/${cjs.VERSION}`);
+  } finally {
+    global.fetch = realFetch;
+  }
+};
+
+bands().then(offlineCatchall).then(() => import('./index.mjs')).then((esm) => {
+  assert.strictEqual(typeof esm.Smtping.prototype.verifyOffline, 'function');
+  assert.strictEqual(typeof esm.Smtping.prototype.checkCatchall, 'function');
   assert.strictEqual(typeof esm.default, 'function');
   assert.strictEqual(esm.Smtping, cjs.Smtping);
   console.log('ok');
