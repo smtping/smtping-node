@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '1.2.2';
+const VERSION = '1.3.0';
 const DEFAULT_BASE_URL = 'https://api.smtping.com/api/v1';
 const SAFE = ['valid', 'alias', 'valid_catchall'];
 const AVOID = ['invalid', 'spamtrap', 'disposable', 'blacklisted', 'complainer', 'spambot', 'inbox_full', 'no_reply'];
@@ -121,6 +121,20 @@ class Smtping {
     const e = String(email || '').trim();
     const r = await this.request('POST', `/checks/${type}`, { email: e });
     return { email: e, check: type, ...r };
+  }
+
+  // Lists and earlier verdicts only, no SMTP. 1 credit for a reject or a history verdict, 0 for unknown.
+  async verifyOffline(email) {
+    const e = String(email || '').trim();
+    if (!e) throw new ValidationError('Email is required', 0);
+    return this.request('POST', '/verify/offline', { email: e });
+  }
+
+  // Takes a domain or an email (only its domain is checked). 1 credit for a new answer, 0 when cached or unknown.
+  async checkCatchall(domainOrEmail) {
+    const v = String(domainOrEmail || '').trim();
+    if (!v) throw new ValidationError('Domain or email is required', 0);
+    return this.request('POST', '/checks/catchall', v.includes('@') ? { email: v } : { domain: v });
   }
 
   async credits() {

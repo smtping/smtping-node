@@ -9,7 +9,7 @@ const { Smtping, isEmail, VERSION } = require('./index.cjs');
 
 const CONFIG = path.join(os.homedir(), '.config', 'smtping', 'config.json');
 const KEYS_URL = 'https://app.smtping.com';
-const COMMANDS = ['auth', 'login', 'logout', 'verify', 'check', 'bulk', 'status', 'results', 'credits', 'raw', 'completion', 'version', 'help'];
+const COMMANDS = ['auth', 'login', 'logout', 'verify', 'offline', 'check', 'catchall', 'bulk', 'status', 'results', 'credits', 'raw', 'completion', 'version', 'help'];
 const CHECK_TYPES = ['spamtrap', 'disposable', 'spambot', 'complainer'];
 
 // Exit codes, stable across versions.
@@ -22,7 +22,9 @@ Usage
   smtping auth status                    Show which key is used and the credits left
   smtping auth logout                    Remove the saved key
   smtping verify <email> [email...]      Verify one or more addresses
+  smtping offline <email>                Offline check: lists and earlier verdicts, no SMTP
   smtping check <type> <email>           spamtrap | disposable | spambot | complainer
+  smtping catchall <domain-or-email>     Is the domain catch-all?
   smtping bulk <file> [--wait]           Submit a CSV or TXT file as one bulk job
   smtping status <job-id>                Progress of a bulk job
   smtping results <job-id>               Results of a finished job
@@ -310,6 +312,20 @@ async function main() {
       const [type, email] = rest;
       if (!CHECK_TYPES.includes(type) || !email) fail('Usage: smtping check <spamtrap|disposable|spambot|complainer> <email>', EXIT.USAGE);
       return json(await client(args).check(type, email));
+    }
+    case 'offline': {
+      if (!rest[0]) fail('Usage: smtping offline <email>', EXIT.USAGE);
+      const r = await client(args).verifyOffline(rest[0]);
+      if (args.format === 'json') return json(r);
+      console.log(`${r.email}  ${r.status}${r.reasons && r.reasons.length ? `  ${r.reasons.join(', ')}` : ''}${r.source ? `  (${r.source})` : ''}`);
+      return;
+    }
+    case 'catchall': {
+      if (!rest[0]) fail('Usage: smtping catchall <domain-or-email>', EXIT.USAGE);
+      const r = await client(args).checkCatchall(rest[0]);
+      if (args.format === 'json') return json(r);
+      console.log(`${r.domain}  ${r.result}${r.source ? `  (${r.source})` : ''}`);
+      return;
     }
     case 'credits': {
       const c = await client(args).credits();

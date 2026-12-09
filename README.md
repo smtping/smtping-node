@@ -72,6 +72,28 @@ await smtping.check('spamtrap', 'jane@example.com');
 // also: 'disposable', 'spambot', 'complainer'
 ```
 
+## Offline check
+
+Checks the threat lists and earlier verdicts, without an SMTP call:
+
+```js
+const r = await smtping.verifyOffline('jane@example.com');
+console.log(r.status, r.reasons, r.source); // "reject" ["disposable"] "lists"
+```
+
+Credits: 1 for a reject or an earlier verdict, 0 for `unknown`. It needs 1 available credit.
+
+## Catch-all check
+
+Pass a domain, or an email (only its domain is checked):
+
+```js
+const r = await smtping.checkCatchall('example.com');
+console.log(r.result, r.matched); // "catchall" true
+```
+
+Credits: 1 for a new answer, 0 when the answer is cached or `unknown`.
+
 ## Credits
 
 ```js
@@ -110,6 +132,8 @@ smtping auth login               # asks for the key, tests it, saves it
 smtping verify jane@example.com john@example.org
 smtping bulk contacts.csv --wait --out results.csv
 smtping check disposable jane@example.com
+smtping offline jane@example.com
+smtping catchall example.com
 smtping credits
 smtping raw GET /credits         # any API endpoint
 ```
