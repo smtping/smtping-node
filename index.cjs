@@ -1,12 +1,15 @@
 'use strict';
 
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const DEFAULT_BASE_URL = 'https://api.smtping.com/api/v1';
 const SAFE = ['valid', 'alias', 'valid_catchall'];
 const AVOID = ['invalid', 'spamtrap', 'disposable', 'blacklisted', 'complainer', 'spambot', 'inbox_full', 'no_reply'];
 const BANDS = ['safe', 'avoid', 'judgement'];
 const CHECKS = ['spamtrap', 'disposable', 'spambot', 'complainer'];
 const BULK_MAX = 100000;
+// "queued" is the name of before 10/12/2026 (now "preparing"); still accepted.
+const JOB_STATUSES = ['running', 'preparing', 'succeeded', 'failed'];
+const JOB_STATUS_ALIASES = { queued: 'preparing' };
 
 class SmtpingError extends Error {
   constructor(message, status, body) {
@@ -141,6 +144,20 @@ class Smtping {
     return this.request('GET', '/credits');
   }
 
+  // Every bulk job of the account (dashboard, API, MCP, integrations), newest first. No job id needed.
+  async listBulkJobs({ status, page = 1, pageSize = 20 } = {}) {
+    const q = new URLSearchParams();
+    if (status) {
+      const raw = String(status).trim().toLowerCase();
+      const s = JOB_STATUS_ALIASES[raw] || raw;
+      if (!JOB_STATUSES.includes(s)) throw new ValidationError(`Unknown status "${status}". Use one of: ${JOB_STATUSES.join(', ')}`, 0);
+      q.set('status', s);
+    }
+    q.set('page', String(page));
+    q.set('pageSize', String(pageSize));
+    return this.request('GET', `/verify/bulk?${q}`);
+  }
+
   get bulk() {
     const self = this;
     return {
@@ -150,6 +167,16 @@ class Smtping {
         if (list.length > BULK_MAX) throw new ValidationError(`A bulk job accepts up to ${BULK_MAX} addresses`, 0);
         const job = await self.request('POST', '/verify/bulk', { emails: list });
         return { ...job, totalEmails: job.totalEmails ?? list.length };
+      },
+      list(options) {
+        return self.listBulkJobs(options);
+      },
+      // What is spent stays spent: a job that never started closes at once, free; a running one delivers what it
+      // already checked (charged) and returns the rest as unknown (free). Calling it again is harmless.
+      async cancel(jobId) {
+        if (!jobId) throw new ValidationError('jobId is required', 0);
+        const r = await self.request('POST', `/verify/bulk/${encodeURIComponent(jobId)}/cancel`);
+        return { jobId, ...r };
       },
       async get(jobId) {
         const r = await self.request('GET', `/verify/bulk/${encodeURIComponent(jobId)}`);

@@ -4,7 +4,8 @@ export type Status =
 
 export type Band = 'safe' | 'avoid' | 'judgement';
 export type CheckType = 'spamtrap' | 'disposable' | 'spambot' | 'complainer';
-export type JobStatus = 'Queued' | 'Processing' | 'Succeeded' | 'Failed' | 'Cancelled' | (string & {});
+/** Preparing = waiting to start (never "Queued"). */
+export type JobStatus = 'Preparing' | 'Paused' | 'Processing' | 'Succeeded' | 'Failed' | (string & {});
 
 export interface VerifyResult {
   email: string;
@@ -58,10 +59,57 @@ export interface Credits { remaining: number; plan?: string; [key: string]: unkn
 export interface BulkJob {
   jobId: string;
   status: JobStatus;
-  totalEmails?: number;
+  progress?: number;
+  /** Addresses that already have a verdict. Moves while the job runs. */
   processedEmails?: number;
-  errorMessage?: string;
+  /** Distinct addresses of the list; null for older jobs. */
+  totalEmails?: number | null;
+  /** totalEmails minus processedEmails, 0 once Succeeded; null when totalEmails is null. */
+  remainingEmails?: number | null;
+  /** 1 = next to start. Only while Preparing. */
+  queuePosition?: number | null;
+  /** Where the job was started. */
+  source?: 'dashboard' | 'api' | 'mcp' | 'n8n' | 'apify' | 'mailwizz' | 'mautic' | 'zapier' | 'whmcs' | (string & {});
+  /** Uploaded file name for dashboard jobs; null for API jobs. */
+  fileName?: string | null;
+  /** Counts so far while Processing, final counts once Succeeded. Only on bulk.get. */
+  summary?: Record<string, unknown>;
+  createdAt?: string | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  errorMessage?: string | null;
+  /** True once a cancel took effect (stopping, or ended on it). False for a job checked in full. */
+  cancelled?: boolean;
   [key: string]: unknown;
+}
+
+export interface BulkCancelResult {
+  jobId: string;
+  /** Failed when it never started (closed at once, free), else the current status: it stops at its next stop point. */
+  status: JobStatus;
+  cancelled: boolean;
+  message: string;
+}
+
+/** "queued" is the old name of "preparing", still accepted. */
+export type BulkJobFilter = 'running' | 'preparing' | 'succeeded' | 'failed' | 'queued';
+
+export interface ListBulkJobsOptions {
+  /** running, preparing (waiting to start), succeeded or failed. Omit for every job. */
+  status?: BulkJobFilter;
+  /** 1-based. Default 1. */
+  page?: number;
+  /** 1-100. Default 20. */
+  pageSize?: number;
+}
+
+export interface BulkJobList {
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  /** Newest first. Items have no summary: call bulk.get for it. */
+  items: BulkJob[];
 }
 
 export interface WaitOptions {
@@ -93,8 +141,14 @@ export declare class Smtping {
   /** POST /checks/catchall. A value with "@" is sent as email, otherwise as domain. 1 credit for a new answer, 0 when cached or unknown. */
   checkCatchall(domainOrEmail: string): Promise<CatchallResult>;
   credits(): Promise<Credits>;
+  /** GET /verify/bulk. Every bulk job of the account (dashboard, API, MCP, integrations), newest first. */
+  listBulkJobs(options?: ListBulkJobsOptions): Promise<BulkJobList>;
   readonly bulk: {
     create(emails: string[]): Promise<BulkJob>;
+    /** Same as listBulkJobs. */
+    list(options?: ListBulkJobsOptions): Promise<BulkJobList>;
+    /** POST /verify/bulk/{jobId}/cancel. What is spent stays spent; the addresses not checked come back unknown, free. */
+    cancel(jobId: string): Promise<BulkCancelResult>;
     get(jobId: string): Promise<BulkJob>;
     results(jobId: string): Promise<VerifyResult[]>;
     wait(jobId: string, options?: WaitOptions): Promise<VerifyResult[]>;

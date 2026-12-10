@@ -95,9 +95,53 @@ const offlineCatchall = async () => {
   }
 };
 
-bands().then(offlineCatchall).then(() => import('./index.mjs')).then((esm) => {
+// listBulkJobs: path and query, status checked locally, page returned unchanged.
+const listJobs = async () => {
+  const realFetch = global.fetch;
+  const seen = [];
+  const page = { page: 1, pageSize: 20, totalCount: 1, totalPages: 1, items: [{ jobId: 'j', status: 'Processing', processedEmails: 400, totalEmails: 1000, remainingEmails: 600, queuePosition: null, source: 'mcp', fileName: null }] };
+  global.fetch = async (url, init) => { seen.push({ url, init }); return new Response(JSON.stringify(page), { status: 200 }); };
+  try {
+    const c = new cjs.Smtping('k');
+    assert.deepStrictEqual(await c.listBulkJobs(), page);
+    assert.strictEqual(seen[0].url, 'https://api.smtping.com/api/v1/verify/bulk?page=1&pageSize=20');
+    assert.strictEqual(seen[0].init.method, 'GET');
+    await c.bulk.list({ status: 'Running', page: 2, pageSize: 5 });
+    assert.strictEqual(seen[1].url, 'https://api.smtping.com/api/v1/verify/bulk?status=running&page=2&pageSize=5');
+    await c.listBulkJobs({ status: 'queued' }); // old name, sent as preparing
+    assert.strictEqual(seen[2].url, 'https://api.smtping.com/api/v1/verify/bulk?status=preparing&page=1&pageSize=20');
+    await assert.rejects(c.listBulkJobs({ status: 'done' }), cjs.ValidationError);
+    assert.strictEqual(seen.length, 3);
+  } finally {
+    global.fetch = realFetch;
+  }
+};
+
+// bulk.cancel: POST path, result returned with the job id.
+const cancelJob = async () => {
+  const realFetch = global.fetch;
+  const seen = [];
+  global.fetch = async (url, init) => {
+    seen.push({ url, init });
+    return new Response(JSON.stringify({ jobId: 'j 1', status: 'Processing', cancelled: true, message: 'Cancelling.' }), { status: 202 });
+  };
+  try {
+    const c = new cjs.Smtping('k');
+    const r = await c.bulk.cancel('j 1');
+    assert.strictEqual(seen[0].url, 'https://api.smtping.com/api/v1/verify/bulk/j%201/cancel');
+    assert.strictEqual(seen[0].init.method, 'POST');
+    assert.strictEqual(r.cancelled, true);
+    assert.strictEqual(r.status, 'Processing');
+    await assert.rejects(c.bulk.cancel(''), cjs.ValidationError);
+  } finally {
+    global.fetch = realFetch;
+  }
+};
+
+bands().then(offlineCatchall).then(listJobs).then(cancelJob).then(() => import('./index.mjs')).then((esm) => {
   assert.strictEqual(typeof esm.Smtping.prototype.verifyOffline, 'function');
   assert.strictEqual(typeof esm.Smtping.prototype.checkCatchall, 'function');
+  assert.strictEqual(typeof esm.Smtping.prototype.listBulkJobs, 'function');
   assert.strictEqual(typeof esm.default, 'function');
   assert.strictEqual(esm.Smtping, cjs.Smtping);
   console.log('ok');

@@ -65,6 +65,33 @@ const rows2 = await smtping.bulk.run(emails);
 
 Check a job later with `smtping.bulk.get(jobId)` and `smtping.bulk.results(jobId)`.
 
+### Bulk progress / list jobs
+
+Find a list without its job id, from any source (dashboard upload, API, MCP, n8n and the other integrations), newest first:
+
+```js
+const { items } = await smtping.listBulkJobs({ status: 'running' }); // or smtping.bulk.list(...)
+for (const job of items) {
+  console.log(job.fileName ?? job.source, `${job.processedEmails} of ${job.totalEmails} verified, ${job.remainingEmails} left`);
+}
+```
+
+`status` is `running`, `preparing`, `succeeded` or `failed` (omit it for every job); `page` and `pageSize` (1-100, default 20) page through the list.
+`smtping.bulk.get(jobId)` returns the same fields plus `summary`: while the job is Processing it holds the counts so far.
+A job's `status` is `Preparing` (waiting to start), `Paused`, `Processing`, `Succeeded` or `Failed`. A preparing job has `queuePosition` (1 = next to start). A failed job's `errorMessage` is a plain reason, for example not enough credits.
+
+### Cancel a bulk job
+
+```js
+const r = await smtping.bulk.cancel(jobId); // or: smtping cancel <job-id>
+console.log(r.status, r.message);
+```
+
+What is spent stays spent. A job that never started is closed at once (status `Failed`), nothing charged. A running job
+stops at its next stop point and ends `Succeeded`: the addresses already checked are in the results and charged, the
+others come back as unknown (not checked) and are free. `bulk.get` and `listBulkJobs` then show `cancelled: true`.
+Cancelling a finished job raises an error (409). In a team, only an admin can cancel (403 for a member).
+
 ## Threat list checks
 
 ```js
@@ -131,6 +158,7 @@ npm install -g @smtping/sdk      # or run any command with npx @smtping/sdk
 smtping auth login               # asks for the key, tests it, saves it
 smtping verify jane@example.com john@example.org
 smtping bulk contacts.csv --wait --out results.csv
+smtping jobs --status running    # your bulk jobs from every source, with what is left
 smtping check disposable jane@example.com
 smtping offline jane@example.com
 smtping catchall example.com
