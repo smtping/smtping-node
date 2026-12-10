@@ -1,12 +1,13 @@
 'use strict';
 
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const DEFAULT_BASE_URL = 'https://api.smtping.com/api/v1';
 const SAFE = ['valid', 'alias', 'valid_catchall'];
 const AVOID = ['invalid', 'spamtrap', 'disposable', 'blacklisted', 'complainer', 'spambot', 'inbox_full', 'no_reply'];
 const BANDS = ['safe', 'avoid', 'judgement'];
 const CHECKS = ['spamtrap', 'disposable', 'spambot', 'complainer'];
 const BULK_MAX = 100000;
+const JOB_STATUSES = ['running', 'queued', 'succeeded', 'failed'];
 
 class SmtpingError extends Error {
   constructor(message, status, body) {
@@ -141,6 +142,19 @@ class Smtping {
     return this.request('GET', '/credits');
   }
 
+  // Every bulk job of the account (dashboard, API, MCP, integrations), newest first. No job id needed.
+  async listBulkJobs({ status, page = 1, pageSize = 20 } = {}) {
+    const q = new URLSearchParams();
+    if (status) {
+      const s = String(status).trim().toLowerCase();
+      if (!JOB_STATUSES.includes(s)) throw new ValidationError(`Unknown status "${status}". Use one of: ${JOB_STATUSES.join(', ')}`, 0);
+      q.set('status', s);
+    }
+    q.set('page', String(page));
+    q.set('pageSize', String(pageSize));
+    return this.request('GET', `/verify/bulk?${q}`);
+  }
+
   get bulk() {
     const self = this;
     return {
@@ -150,6 +164,9 @@ class Smtping {
         if (list.length > BULK_MAX) throw new ValidationError(`A bulk job accepts up to ${BULK_MAX} addresses`, 0);
         const job = await self.request('POST', '/verify/bulk', { emails: list });
         return { ...job, totalEmails: job.totalEmails ?? list.length };
+      },
+      list(options) {
+        return self.listBulkJobs(options);
       },
       async get(jobId) {
         const r = await self.request('GET', `/verify/bulk/${encodeURIComponent(jobId)}`);
