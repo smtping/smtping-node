@@ -77,7 +77,17 @@ export interface BulkJob {
   startedAt?: string | null;
   finishedAt?: string | null;
   errorMessage?: string | null;
+  /** True once a cancel took effect (stopping, or ended on it). False for a job checked in full. */
+  cancelled?: boolean;
   [key: string]: unknown;
+}
+
+export interface BulkCancelResult {
+  jobId: string;
+  /** Failed when it never started (closed at once, free), else the current status: it stops at its next stop point. */
+  status: JobStatus;
+  cancelled: boolean;
+  message: string;
 }
 
 export type BulkJobFilter = 'running' | 'queued' | 'succeeded' | 'failed';
@@ -135,6 +145,8 @@ export declare class Smtping {
     create(emails: string[]): Promise<BulkJob>;
     /** Same as listBulkJobs. */
     list(options?: ListBulkJobsOptions): Promise<BulkJobList>;
+    /** POST /verify/bulk/{jobId}/cancel. What is spent stays spent; the addresses not checked come back unknown, free. */
+    cancel(jobId: string): Promise<BulkCancelResult>;
     get(jobId: string): Promise<BulkJob>;
     results(jobId: string): Promise<VerifyResult[]>;
     wait(jobId: string, options?: WaitOptions): Promise<VerifyResult[]>;

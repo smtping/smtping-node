@@ -9,7 +9,7 @@ const { Smtping, isEmail, VERSION } = require('./index.cjs');
 
 const CONFIG = path.join(os.homedir(), '.config', 'smtping', 'config.json');
 const KEYS_URL = 'https://app.smtping.com';
-const COMMANDS = ['auth', 'login', 'logout', 'verify', 'offline', 'check', 'catchall', 'bulk', 'status', 'jobs', 'results', 'credits', 'raw', 'completion', 'version', 'help'];
+const COMMANDS = ['auth', 'login', 'logout', 'verify', 'offline', 'check', 'catchall', 'bulk', 'status', 'jobs', 'cancel', 'results', 'credits', 'raw', 'completion', 'version', 'help'];
 const CHECK_TYPES = ['spamtrap', 'disposable', 'spambot', 'complainer'];
 
 // Exit codes, stable across versions.
@@ -28,6 +28,7 @@ Usage
   smtping bulk <file> [--wait]           Submit a CSV or TXT file as one bulk job
   smtping status <job-id>                Progress of a bulk job
   smtping jobs [--status running]        Your bulk jobs from every source, newest first
+  smtping cancel <job-id>                Cancel a bulk job (checked addresses stay charged)
   smtping results <job-id>               Results of a finished job
   smtping credits                        Remaining credits
   smtping raw <METHOD> <path>            Call any API endpoint, e.g. raw GET /credits
@@ -375,6 +376,13 @@ async function main() {
       }
       if (page.totalPages > page.page) process.stderr.write(`Page ${page.page} of ${page.totalPages}: add --page ${page.page + 1}
 `);
+      return;
+    }
+    case 'cancel': {
+      if (!rest[0]) fail('Usage: smtping cancel <job-id>', EXIT.USAGE);
+      const r = await client(args).bulk.cancel(rest[0]);
+      if (args.format === 'json') return json(r);
+      console.log(`${r.status}  ${r.message}`);
       return;
     }
     case 'results': {

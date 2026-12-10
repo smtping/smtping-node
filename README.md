@@ -80,6 +80,18 @@ for (const job of items) {
 `smtping.bulk.get(jobId)` returns the same fields plus `summary`: while the job is Processing it holds the counts so far.
 A queued job has `queuePosition` (1 = next to start).
 
+### Cancel a bulk job
+
+```js
+const r = await smtping.bulk.cancel(jobId); // or: smtping cancel <job-id>
+console.log(r.status, r.message);
+```
+
+What is spent stays spent. A job that never started is closed at once (status `Failed`), nothing charged. A running job
+stops at its next stop point and ends `Succeeded`: the addresses already checked are in the results and charged, the
+others come back as unknown (not checked) and are free. `bulk.get` and `listBulkJobs` then show `cancelled: true`.
+Cancelling a finished job raises an error (409).
+
 ## Threat list checks
 
 ```js

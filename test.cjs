@@ -115,7 +115,28 @@ const listJobs = async () => {
   }
 };
 
-bands().then(offlineCatchall).then(listJobs).then(() => import('./index.mjs')).then((esm) => {
+// bulk.cancel: POST path, result returned with the job id.
+const cancelJob = async () => {
+  const realFetch = global.fetch;
+  const seen = [];
+  global.fetch = async (url, init) => {
+    seen.push({ url, init });
+    return new Response(JSON.stringify({ jobId: 'j 1', status: 'Processing', cancelled: true, message: 'Cancelling.' }), { status: 202 });
+  };
+  try {
+    const c = new cjs.Smtping('k');
+    const r = await c.bulk.cancel('j 1');
+    assert.strictEqual(seen[0].url, 'https://api.smtping.com/api/v1/verify/bulk/j%201/cancel');
+    assert.strictEqual(seen[0].init.method, 'POST');
+    assert.strictEqual(r.cancelled, true);
+    assert.strictEqual(r.status, 'Processing');
+    await assert.rejects(c.bulk.cancel(''), cjs.ValidationError);
+  } finally {
+    global.fetch = realFetch;
+  }
+};
+
+bands().then(offlineCatchall).then(listJobs).then(cancelJob).then(() => import('./index.mjs')).then((esm) => {
   assert.strictEqual(typeof esm.Smtping.prototype.verifyOffline, 'function');
   assert.strictEqual(typeof esm.Smtping.prototype.checkCatchall, 'function');
   assert.strictEqual(typeof esm.Smtping.prototype.listBulkJobs, 'function');

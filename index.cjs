@@ -168,6 +168,13 @@ class Smtping {
       list(options) {
         return self.listBulkJobs(options);
       },
+      // What is spent stays spent: a job that never started closes at once, free; a running one delivers what it
+      // already checked (charged) and returns the rest as unknown (free). Calling it again is harmless.
+      async cancel(jobId) {
+        if (!jobId) throw new ValidationError('jobId is required', 0);
+        const r = await self.request('POST', `/verify/bulk/${encodeURIComponent(jobId)}/cancel`);
+        return { jobId, ...r };
+      },
       async get(jobId) {
         const r = await self.request('GET', `/verify/bulk/${encodeURIComponent(jobId)}`);
         return { jobId, ...r };
