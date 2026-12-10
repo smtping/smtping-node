@@ -4,7 +4,8 @@ export type Status =
 
 export type Band = 'safe' | 'avoid' | 'judgement';
 export type CheckType = 'spamtrap' | 'disposable' | 'spambot' | 'complainer';
-export type JobStatus = 'Queued' | 'Ready' | 'Processing' | 'Succeeded' | 'Failed' | 'Cancelled' | (string & {});
+/** Preparing = waiting to start (never "Queued"). */
+export type JobStatus = 'Preparing' | 'Paused' | 'Processing' | 'Succeeded' | 'Failed' | (string & {});
 
 export interface VerifyResult {
   email: string;
@@ -65,7 +66,7 @@ export interface BulkJob {
   totalEmails?: number | null;
   /** totalEmails minus processedEmails, 0 once Succeeded; null when totalEmails is null. */
   remainingEmails?: number | null;
-  /** 1 = next to start. Only while Queued. */
+  /** 1 = next to start. Only while Preparing. */
   queuePosition?: number | null;
   /** Where the job was started. */
   source?: 'dashboard' | 'api' | 'mcp' | 'n8n' | 'apify' | 'mailwizz' | 'mautic' | 'zapier' | 'whmcs' | (string & {});
@@ -90,10 +91,11 @@ export interface BulkCancelResult {
   message: string;
 }
 
-export type BulkJobFilter = 'running' | 'queued' | 'succeeded' | 'failed';
+/** "queued" is the old name of "preparing", still accepted. */
+export type BulkJobFilter = 'running' | 'preparing' | 'succeeded' | 'failed' | 'queued';
 
 export interface ListBulkJobsOptions {
-  /** running, queued (includes Ready), succeeded or failed. Omit for every job. */
+  /** running, preparing (waiting to start), succeeded or failed. Omit for every job. */
   status?: BulkJobFilter;
   /** 1-based. Default 1. */
   page?: number;

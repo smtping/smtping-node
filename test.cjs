@@ -108,8 +108,10 @@ const listJobs = async () => {
     assert.strictEqual(seen[0].init.method, 'GET');
     await c.bulk.list({ status: 'Running', page: 2, pageSize: 5 });
     assert.strictEqual(seen[1].url, 'https://api.smtping.com/api/v1/verify/bulk?status=running&page=2&pageSize=5');
+    await c.listBulkJobs({ status: 'queued' }); // old name, sent as preparing
+    assert.strictEqual(seen[2].url, 'https://api.smtping.com/api/v1/verify/bulk?status=preparing&page=1&pageSize=20');
     await assert.rejects(c.listBulkJobs({ status: 'done' }), cjs.ValidationError);
-    assert.strictEqual(seen.length, 2);
+    assert.strictEqual(seen.length, 3);
   } finally {
     global.fetch = realFetch;
   }

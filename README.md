@@ -76,9 +76,9 @@ for (const job of items) {
 }
 ```
 
-`status` is `running`, `queued`, `succeeded` or `failed` (omit it for every job); `page` and `pageSize` (1-100, default 20) page through the list.
+`status` is `running`, `preparing`, `succeeded` or `failed` (omit it for every job); `page` and `pageSize` (1-100, default 20) page through the list.
 `smtping.bulk.get(jobId)` returns the same fields plus `summary`: while the job is Processing it holds the counts so far.
-A queued job has `queuePosition` (1 = next to start).
+A job's `status` is `Preparing` (waiting to start), `Paused`, `Processing`, `Succeeded` or `Failed`. A preparing job has `queuePosition` (1 = next to start). A failed job's `errorMessage` is a plain reason, for example not enough credits.
 
 ### Cancel a bulk job
 
@@ -90,7 +90,7 @@ console.log(r.status, r.message);
 What is spent stays spent. A job that never started is closed at once (status `Failed`), nothing charged. A running job
 stops at its next stop point and ends `Succeeded`: the addresses already checked are in the results and charged, the
 others come back as unknown (not checked) and are free. `bulk.get` and `listBulkJobs` then show `cancelled: true`.
-Cancelling a finished job raises an error (409).
+Cancelling a finished job raises an error (409). In a team, only an admin can cancel (403 for a member).
 
 ## Threat list checks
 

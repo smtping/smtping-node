@@ -7,7 +7,9 @@ const AVOID = ['invalid', 'spamtrap', 'disposable', 'blacklisted', 'complainer',
 const BANDS = ['safe', 'avoid', 'judgement'];
 const CHECKS = ['spamtrap', 'disposable', 'spambot', 'complainer'];
 const BULK_MAX = 100000;
-const JOB_STATUSES = ['running', 'queued', 'succeeded', 'failed'];
+// "queued" is the name of before 10/12/2026 (now "preparing"); still accepted.
+const JOB_STATUSES = ['running', 'preparing', 'succeeded', 'failed'];
+const JOB_STATUS_ALIASES = { queued: 'preparing' };
 
 class SmtpingError extends Error {
   constructor(message, status, body) {
@@ -146,7 +148,8 @@ class Smtping {
   async listBulkJobs({ status, page = 1, pageSize = 20 } = {}) {
     const q = new URLSearchParams();
     if (status) {
-      const s = String(status).trim().toLowerCase();
+      const raw = String(status).trim().toLowerCase();
+      const s = JOB_STATUS_ALIASES[raw] || raw;
       if (!JOB_STATUSES.includes(s)) throw new ValidationError(`Unknown status "${status}". Use one of: ${JOB_STATUSES.join(', ')}`, 0);
       q.set('status', s);
     }
