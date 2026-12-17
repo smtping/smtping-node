@@ -8,6 +8,8 @@ assert.strictEqual(cjs.band('spamtrap'), 'avoid');
 assert.strictEqual(cjs.band('catch_all'), 'judgement');
 assert.strictEqual(cjs.band('no_reply'), 'avoid');
 assert.strictEqual(cjs.band('risky_legacy'), 'judgement');
+assert.strictEqual(cjs.band('risky'), 'judgement');
+assert.strictEqual(cjs.band('a_future_status'), 'judgement');
 assert.strictEqual(cjs.band('valid_catchall'), 'safe');
 
 // The band of the API wins; the status is only the fallback.
@@ -23,6 +25,13 @@ const bands = async () => {
   assert.strictEqual(await one('other'), 'safe');
   const rows = await answer([{ status: 'valid', band: 'judgement' }, { status: 'no_reply' }]).bulk.results('j');
   assert.deepStrictEqual(rows.map((r) => r.band), ['judgement', 'avoid']);
+
+  // risky: kept as is, with or without a band, next to the old "risky" total of the summary.
+  const risky = { email: 'a@b.co', status: 'risky', statusDescription: 'The mail server refused to relay' };
+  assert.deepStrictEqual(await answer(risky).verify('a@b.co'), { ...risky, band: 'judgement' });
+  assert.deepStrictEqual(await answer({ ...risky, band: 'judgement' }).verify('a@b.co'), { ...risky, band: 'judgement' });
+  const summary = { valid: 1, invalid: 0, risky: 3, unknown: 1, riskyBreakdown: { catchall: 1, riskyLegacy: 1, riskyVerdict: 1 } };
+  assert.deepStrictEqual((await answer({ status: 'Succeeded', summary }).bulk.get('j')).summary, summary);
 };
 assert.ok(cjs.isEmail('a@b.co'));
 assert.ok(!cjs.isEmail('nope'));

@@ -1,6 +1,10 @@
+/**
+ * risky: we checked, but nothing proves that the mailbox exists or not (charged).
+ * unknown: we could not check this time (free, check again later).
+ */
 export type Status =
   | 'valid' | 'alias' | 'invalid' | 'catch_all' | 'unknown' | 'spamtrap' | 'disposable'
-  | 'blacklisted' | 'complainer' | 'spambot' | 'inbox_full' | 'risky_legacy' | 'role' | (string & {});
+  | 'blacklisted' | 'complainer' | 'spambot' | 'inbox_full' | 'risky' | 'risky_legacy' | 'role' | (string & {});
 
 export type Band = 'safe' | 'avoid' | 'judgement';
 export type CheckType = 'spamtrap' | 'disposable' | 'spambot' | 'complainer';
@@ -72,7 +76,11 @@ export interface BulkJob {
   source?: 'dashboard' | 'api' | 'mcp' | 'n8n' | 'apify' | 'mailwizz' | 'mautic' | 'zapier' | 'whmcs' | (string & {});
   /** Uploaded file name for dashboard jobs; null for API jobs. */
   fileName?: string | null;
-  /** Counts so far while Processing, final counts once Succeeded. Only on bulk.get. */
+  /**
+   * Counts so far while Processing, final counts once Succeeded. Only on bulk.get.
+   * `risky` is the total of everything not valid, invalid or unknown; the `risky` status alone is
+   * `riskyBreakdown.riskyVerdict`, already part of that total.
+   */
   summary?: Record<string, unknown>;
   createdAt?: string | null;
   startedAt?: string | null;
