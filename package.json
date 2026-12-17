@@ -50,6 +50,7 @@
     "index.d.ts",
     "cli.cjs",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {

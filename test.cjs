@@ -10,7 +10,7 @@ assert.strictEqual(cjs.band('no_reply'), 'avoid');
 assert.strictEqual(cjs.band('risky_legacy'), 'judgement');
 assert.strictEqual(cjs.band('risky'), 'judgement');
 assert.strictEqual(cjs.band('a_future_status'), 'judgement');
-assert.strictEqual(cjs.band('valid_catchall'), 'safe');
+assert.strictEqual(cjs.band('valid_catchall'), 'safe'); // retired, still in old lists
 
 // The band of the API wins; the status is only the fallback.
 const bands = async () => {
@@ -32,6 +32,18 @@ const bands = async () => {
   assert.deepStrictEqual(await answer({ ...risky, band: 'judgement' }).verify('a@b.co'), { ...risky, band: 'judgement' });
   const summary = { valid: 1, invalid: 0, risky: 3, unknown: 1, riskyBreakdown: { catchall: 1, riskyLegacy: 1, riskyVerdict: 1 } };
   assert.deepStrictEqual((await answer({ status: 'Succeeded', summary }).bulk.get('j')).summary, summary);
+
+  // Old list with the retired status: read as is, the band of the API wins, safe without one.
+  const old = await answer([{ status: 'valid_catchall', band: 'safe' }, { status: 'valid_catchall' }, { status: 'valid_catchall', band: 'judgement' }]).bulk.results('j');
+  assert.deepStrictEqual(old.map((r) => [r.status, r.band]), [['valid_catchall', 'safe'], ['valid_catchall', 'safe'], ['valid_catchall', 'judgement']]);
+
+  // Catch-all facts: passed through, and never invented when the API does not send them.
+  const facts = { email: 'a@b.co', status: 'valid', band: 'safe', catchAllDomain: 'yes', catchAllResolved: true };
+  assert.deepStrictEqual(await answer(facts).verify('a@b.co'), facts);
+  const without = await answer({ email: 'a@b.co', status: 'valid' }).verify('a@b.co');
+  assert.ok(!('catchAllDomain' in without) && !('catchAllResolved' in without));
+  const counts = { ...summary, catchAllResolvedValid: 1, catchAllResolvedInvalid: 0 };
+  assert.deepStrictEqual((await answer({ status: 'Succeeded', summary: counts }).bulk.get('j')).summary, counts);
 };
 assert.ok(cjs.isEmail('a@b.co'));
 assert.ok(!cjs.isEmail('nope'));
