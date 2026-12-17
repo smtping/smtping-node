@@ -1,9 +1,10 @@
 /**
+ * catchall: the domain accepts every address and this one could not be confirmed.
  * risky: we checked, but nothing proves that the mailbox exists or not (charged).
  * unknown: we could not check this time (free, check again later).
  */
 export type Status =
-  | 'valid' | 'alias' | 'invalid' | 'catch_all' | 'unknown' | 'spamtrap' | 'disposable'
+  | 'valid' | 'alias' | 'invalid' | 'catchall' | 'catch_all' | 'unknown' | 'spamtrap' | 'disposable'
   | 'blacklisted' | 'complainer' | 'spambot' | 'inbox_full' | 'risky' | 'risky_legacy' | 'role' | (string & {});
 
 export type Band = 'safe' | 'avoid' | 'judgement';
@@ -21,12 +22,16 @@ export interface VerifyResult {
   isFreeDomain?: boolean;
   isRoleBasedDomain?: boolean;
   isTypos?: boolean;
+  /** The domain's mail server accepts every address. Absent or null when not known (old results). */
+  catchAllDomain?: 'yes' | 'no' | 'unknown' | (string & {}) | null;
+  /** True when the domain is catch-all and the address still got a clear verdict, valid or invalid. Absent or null when not known. */
+  catchAllResolved?: boolean | null;
   [key: string]: unknown;
 }
 
 export interface CheckResult { email: string; check: CheckType; [key: string]: unknown }
 export type OfflineStatus =
-  | 'reject' | 'valid' | 'alias' | 'invalid' | 'catchall' | 'valid_catchall' | 'inbox_full' | 'unknown' | (string & {});
+  | 'reject' | 'valid' | 'alias' | 'invalid' | 'catchall' | 'inbox_full' | 'unknown' | (string & {});
 export type OfflineReason =
   | 'syntax' | 'no_mx' | 'spamtrap' | 'complainer' | 'blacklisted' | 'spambot' | 'disposable' | 'typo' | 'role' | (string & {});
 
@@ -60,6 +65,20 @@ export interface CatchallResult {
 
 export interface Credits { remaining: number; plan?: string; [key: string]: unknown }
 
+export interface BulkSummary {
+  valid?: number;
+  invalid?: number;
+  /** Total of everything not valid, invalid or unknown. The `risky` status alone is `riskyBreakdown.riskyVerdict`. */
+  risky?: number;
+  unknown?: number;
+  riskyBreakdown?: Record<string, number>;
+  /** Already part of `valid`. Absent or null when not known (old job, or still running). */
+  catchAllResolvedValid?: number | null;
+  /** Already part of `invalid`. Absent or null when not known (old job, or still running). */
+  catchAllResolvedInvalid?: number | null;
+  [key: string]: unknown;
+}
+
 export interface BulkJob {
   jobId: string;
   status: JobStatus;
@@ -81,7 +100,7 @@ export interface BulkJob {
    * `risky` is the total of everything not valid, invalid or unknown; the `risky` status alone is
    * `riskyBreakdown.riskyVerdict`, already part of that total.
    */
-  summary?: Record<string, unknown>;
+  summary?: BulkSummary;
   createdAt?: string | null;
   startedAt?: string | null;
   finishedAt?: string | null;

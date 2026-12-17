@@ -116,7 +116,7 @@ function csvCell(v) {
 }
 
 function writeCsv(file, rows) {
-  const cols = ['email', 'status', 'band', 'statusDescription', 'isDisposable', 'isFreeDomain', 'isRoleBasedDomain', 'isTypos'];
+  const cols = ['email', 'status', 'band', 'statusDescription', 'isDisposable', 'isFreeDomain', 'isRoleBasedDomain', 'isTypos', 'catchAllDomain', 'catchAllResolved'];
   const lines = [cols.join(',')].concat(rows.map((r) => cols.map((c) => csvCell(r[c])).join(',')));
   fs.writeFileSync(file, lines.join('\n') + '\n');
   process.stderr.write(`Wrote ${rows.length} rows to ${file}\n`);

@@ -2,7 +2,9 @@
 
 const VERSION = '1.5.0';
 const DEFAULT_BASE_URL = 'https://api.smtping.com/api/v1';
-const SAFE = ['valid', 'alias', 'valid_catchall'];
+const SAFE = ['valid', 'alias'];
+// Retired status: only old lists still contain it.
+const RETIRED_SAFE = ['valid_catchall'];
 const AVOID = ['invalid', 'spamtrap', 'disposable', 'blacklisted', 'complainer', 'spambot', 'inbox_full', 'no_reply'];
 const BANDS = ['safe', 'avoid', 'judgement'];
 const CHECKS = ['spamtrap', 'disposable', 'spambot', 'complainer'];
@@ -27,7 +29,7 @@ class JobFailedError extends SmtpingError { constructor(m, job) { super(m, 0, jo
 class TimeoutError extends SmtpingError { constructor(m) { super(m, 0); this.name = 'TimeoutError'; } }
 
 function band(status) {
-  if (SAFE.includes(status)) return 'safe';
+  if (SAFE.includes(status) || RETIRED_SAFE.includes(status)) return 'safe';
   if (AVOID.includes(status)) return 'avoid';
   return 'judgement';
 }
