@@ -6,6 +6,7 @@ const os = require('os');
 const path = require('path');
 const readline = require('readline');
 const { Smtping, isEmail, VERSION } = require('./index.cjs');
+const { extractEmails, decodeText } = require('./emails.cjs');
 
 const CONFIG = path.join(os.homedir(), '.config', 'smtping', 'config.json');
 const KEYS_URL = 'https://app.smtping.com';
@@ -124,9 +125,7 @@ function writeCsv(file, rows) {
 
 function emailsFromFile(file) {
   if (!fs.existsSync(file)) fail(`File not found: ${file}`, EXIT.USAGE);
-  const text = fs.readFileSync(file, 'utf8');
-  const found = text.match(/[^\s,;"'<>]+@[^\s,;"'<>]+\.[^\s,;"'<>]+/g) || [];
-  return [...new Set(found.map((e) => e.toLowerCase()).filter(isEmail))];
+  return extractEmails(decodeText(fs.readFileSync(file))).filter(isEmail);
 }
 
 function summary(rows) {

@@ -159,7 +159,57 @@ const cancelJob = async () => {
   }
 };
 
-bands().then(offlineCatchall).then(listJobs).then(cancelJob).then(() => import('./index.mjs')).then((esm) => {
+// Nothing that can create a list or use pings is sent twice after a lost answer; reads still are.
+const noDouble = async () => {
+  const http = require('http');
+  const cut = (req) => req.socket.destroy();
+  const silent = () => {};
+  const code = (n) => (req, res) => { res.writeHead(n, { 'content-type': 'application/json' }); res.end('{"error":"x"}'); };
+  // How many requests the API receives when it answers like this.
+  const count = async (how, call, message = /./) => {
+    let calls = 0;
+    const server = http.createServer((req, res) => { calls++; req.resume(); req.on('end', () => how(req, res)); });
+    await new Promise((go) => server.listen(0, '127.0.0.1', go));
+    try {
+      await assert.rejects(call(new cjs.Smtping({ apiKey: 'k', baseUrl: `http://127.0.0.1:${server.address().port}`, timeout: 3000, maxRetries: 1 })), message);
+    } finally {
+      server.closeAllConnections?.();
+      server.close();
+    }
+    return calls;
+  };
+  const create = (c) => c.bulk.create(['ann@example.com']);
+  await Promise.all([
+    ...[cut, silent, code(500), code(502), code(504)].map(async (how) => {
+      const got = await Promise.all([count(how, create), count(how, (c) => c.verify('ann@example.com')), count(how, (c) => c.bulk.get('j'))]);
+      assert.deepStrictEqual(got, [1, 1, 2]);
+    }),
+    ...[code(429), code(503)].map(async (how) => assert.strictEqual(await count(how, create), 2)), // nothing was done: safe
+    ...[cut, silent].map((how) => count(how, create, /It was not sent again/)),
+  ]);
+};
+
+// The addresses of a file, through the command line itself.
+const readsFiles = () => {
+  const { extractEmails, decodeText } = require('./emails.cjs');
+  const cases = [
+    ["o'brien@example.com", ["o'brien@example.com"]],
+    ["'jo@example.com', 'al@example.com'", ['jo@example.com', 'al@example.com']],
+    ['"O\'Neil, Jo" <jo.o\'neil+x@example.com>', ["jo.o'neil+x@example.com"]],
+    ['a@example.com|b@example.com;c@example.com\td@example.com', ['a@example.com', 'b@example.com', 'c@example.com', 'd@example.com']],
+    ['mailto:jo@example.com?subject=x (al@example.com).', ['jo@example.com', 'al@example.com']],
+    ['\uFEFFemail\nJO_x-y@Example.com\u200B\njo_x-y@example.com', ['jo_x-y@example.com']],
+    ['r&d@example.com josé@müller.example иван@почта.рф', ['r&d@example.com', 'josé@müller.example', 'иван@почта.рф']],
+    ['x'.repeat(300000) + '@' + ' a@example.com', ['a@example.com']],
+  ];
+  for (const [text, want] of cases) assert.deepStrictEqual(extractEmails(text), want);
+  const le = Buffer.from("\uFEFFName\tEmail\r\nO'Brien\to'brien@example.com\r\n", 'utf16le');
+  assert.deepStrictEqual(extractEmails(decodeText(le)), ["o'brien@example.com"]);
+  assert.deepStrictEqual(extractEmails(decodeText(Buffer.from(le).swap16())), ["o'brien@example.com"]);
+};
+
+readsFiles();
+bands().then(noDouble).then(offlineCatchall).then(listJobs).then(cancelJob).then(() => import('./index.mjs')).then((esm) => {
   assert.strictEqual(typeof esm.Smtping.prototype.verifyOffline, 'function');
   assert.strictEqual(typeof esm.Smtping.prototype.checkCatchall, 'function');
   assert.strictEqual(typeof esm.Smtping.prototype.listBulkJobs, 'function');

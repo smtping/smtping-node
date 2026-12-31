@@ -4,7 +4,7 @@ Official JavaScript and TypeScript SDK and command-line tool for the [SMTPing](h
 
 - Zero dependencies, Node 18+ (uses native `fetch`)
 - ESM and CommonJS, TypeScript types included
-- Automatic retries on rate limits (429) and server errors (5xx)
+- Automatic retries that never create the same list, or charge the same check, twice
 - Bulk jobs up to 100,000 addresses, with polling built in
 - `smtping` CLI to verify addresses or a CSV file from the terminal
 
@@ -174,7 +174,7 @@ Classes: `SmtpingError` (base, with `status` and `body`), `AuthenticationError`,
 | `apiKey` | `SMTPING_API_KEY` | required |
 | `baseUrl` | `https://api.smtping.com/api/v1` | |
 | `timeout` | `60000` | ms per request |
-| `maxRetries` | `3` | network errors, 429, 5xx |
+| `maxRetries` | `3` | 429 and 503; for reads also network errors and every 5xx |
 
 ## CLI
 

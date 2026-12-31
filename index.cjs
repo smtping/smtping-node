@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const DEFAULT_BASE_URL = 'https://api.smtping.com/api/v1';
 const SAFE = ['valid', 'alias'];
 // Retired status: only old lists still contain it.
@@ -49,6 +49,12 @@ function errorFor(status, body) {
   return new SmtpingError(msg, status, body);
 }
 
+const MAYBE_DONE = ' It was not sent again: the API may have received it. Check your bulk jobs or your balance first.';
+
+function neverSent(e) {
+  return ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT'].includes(e && e.cause && e.cause.code);
+}
+
 class Smtping {
   constructor(options = {}) {
     if (typeof options === 'string') options = { apiKey: options };
@@ -61,7 +67,10 @@ class Smtping {
     if (!this.apiKey) throw new AuthenticationError('Missing API key. Pass { apiKey } or set SMTPING_API_KEY.', 0);
   }
 
+  // Everything but a GET can start a list or use pings: when the answer is lost nobody knows whether the API did the
+  // work, so it is sent again only when nothing was done (429, 503, or the connection never opened).
   async request(method, path, body) {
+    const read = method === 'GET';
     let attempt = 0;
     for (;;) {
       const ctrl = new AbortController();
@@ -81,16 +90,17 @@ class Smtping {
         });
       } catch (e) {
         clearTimeout(timer);
-        if (attempt++ < this.maxRetries) { await sleep(backoff(attempt)); continue; }
-        if (e && e.name === 'AbortError') throw new TimeoutError(`Request timed out after ${this.timeout} ms`);
-        throw new SmtpingError(`Network error: ${e && e.message}`, 0);
+        if ((read || neverSent(e)) && attempt++ < this.maxRetries) { await sleep(backoff(attempt)); continue; }
+        const unsure = read || neverSent(e) ? '' : MAYBE_DONE;
+        if (e && e.name === 'AbortError') throw new TimeoutError(`Request timed out after ${this.timeout} ms.${unsure}`);
+        throw new SmtpingError(`Network error: ${e && e.message}.${unsure}`, 0);
       }
       clearTimeout(timer);
       const text = await res.text();
       let data = null;
       try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
       if (res.ok) return data;
-      if ((res.status === 429 || res.status >= 500) && attempt++ < this.maxRetries) {
+      if ((res.status === 429 || res.status === 503 || (read && res.status >= 500)) && attempt++ < this.maxRetries) {
         const ra = Number(res.headers.get('retry-after'));
         await sleep(ra > 0 ? ra * 1000 : backoff(attempt));
         continue;
