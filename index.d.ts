@@ -153,7 +153,7 @@ export interface SmtpingOptions {
   baseUrl?: string;
   /** Per-request timeout in ms. Default 60000. */
   timeout?: number;
-  /** Retries on network errors, 429 and 5xx. Default 3. */
+  /** Retries on 429 and 503, and for reads on network errors and every 5xx. A list or a check is never sent twice after a lost answer. Default 3. */
   maxRetries?: number;
   userAgent?: string;
 }

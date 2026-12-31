@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.1
+
+### Fixed
+
+- A list is never created twice. After a cut connection, a timeout or a 500, 502 or 504 error, `bulk.create` (and every request that uses pings) used to be sent again, although the API could already have received it. It is now sent again only when nothing was done: 429, 503, or no connection at all. Reads are retried as before.
+- `smtping bulk <file>` reads every address as it is written: `o'brien@example.com` was read as `brien@example.com`. Addresses separated by `|`, `mailto:` links, a trailing dot, invisible characters and UTF-16 files (Excel "Unicode text") are read correctly too.
+
 ## 1.5.0
 
 ### Added
